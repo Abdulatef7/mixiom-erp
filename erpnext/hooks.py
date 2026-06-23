@@ -1,12 +1,12 @@
 app_name = "erpnext"
-app_title = "ERPNext"
+app_title = "Mixiom ERP"
 app_publisher = "Frappe Technologies Pvt. Ltd."
-app_description = """ERP made simple"""
+app_description = """Mixiom Enterprise Resource Planning System"""
 app_icon = "fa fa-th"
 app_color = "#e74c3c"
 app_email = "hello@frappe.io"
 app_license = "GNU General Public License (v3)"
-source_link = "https://github.com/frappe/erpnext"
+source_link = "https://github.com/abdulatefalameer-sys/mixiom-erp"
 app_logo_url = "/assets/erpnext/images/erpnext-logo.svg"
 
 
