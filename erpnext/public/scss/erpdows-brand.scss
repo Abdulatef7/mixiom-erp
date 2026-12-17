@@ -1,0 +1,117 @@
+// ERPDOWS shared Desk / website palette. Semantic status colors stay upstream.
+:root,
+[data-theme="light"] {
+	--erpdows-navy: #15344b;
+	--erpdows-primary: #126b70;
+	--erpdows-hover: #0d5559;
+	--erpdows-accent: #55c7bd;
+	--erpdows-focus: #167d82;
+	--erpdows-border: #d6e5e5;
+	--erpdows-tint: #eff8f7;
+	--erpdows-link: #126b70;
+	--btn-primary: var(--erpdows-primary);
+	--primary: var(--erpdows-link);
+}
+
+[data-theme="dark"] {
+	--erpdows-primary: #126b70;
+	--erpdows-hover: #0d5559;
+	--erpdows-accent: #79d9d1;
+	--erpdows-focus: #79d9d1;
+	--erpdows-border: #315b60;
+	--erpdows-tint: #203337;
+	--erpdows-link: #79d9d1;
+	--btn-primary: var(--erpdows-primary);
+	--primary: var(--erpdows-link);
+}
+
+// Set the framework's local solid-button tokens, preserving its native
+// disabled/loading/focus states and the red destructive theme.
+.es-button:not([data-theme]):not(.btn-danger),
+.es-button[data-theme="gray"]:not(.btn-danger) {
+	--bt-solid-bg: var(--erpdows-primary);
+	--bt-solid-bg-hover: var(--erpdows-hover);
+	--bt-solid-bg-active: var(--erpdows-hover);
+	--bt-solid-fg: #fff;
+}
+.btn.btn-primary:not(.btn-danger):not(:disabled):not(.disabled) {
+	color: #fff;
+	&:hover {
+		background-color: var(--erpdows-hover);
+		color: #fff;
+	}
+}
+.btn.btn-primary:not(.btn-danger):focus-visible,
+.erpdows-language-switch:focus-visible {
+	outline: 2px solid var(--erpdows-focus);
+	outline-offset: 2px;
+}
+
+.navbar,
+.body-sidebar-container {
+	border-color: var(--erpdows-border);
+}
+.body-sidebar .sidebar-items .active,
+.body-sidebar .sidebar-items [aria-current="page"] {
+	background-color: var(--erpdows-tint);
+	color: var(--erpdows-link);
+}
+
+.page-card-head img.app-logo {
+	max-height: 40px;
+	max-width: 100%;
+	width: auto;
+}
+.page-card-head {
+	text-align: start;
+	align-items: flex-start;
+}
+:root:not([data-theme="dark"]) .for-login .page-card,
+:root:not([data-theme="dark"]) .for-forgot .page-card,
+:root:not([data-theme="dark"]) .for-signup .page-card {
+	border: 1px solid var(--erpdows-border);
+	border-block-start: 3px solid var(--erpdows-primary);
+}
+.navbar-brand img {
+	object-fit: contain;
+	max-width: 140px;
+}
+.erpdows-language-switch {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	margin-block: 8px;
+	min-height: 36px;
+	width: 100%;
+	padding: 6px 8px;
+	border: 1px solid var(--erpdows-border);
+	border-radius: 8px;
+	color: var(--erpdows-link);
+	background-color: var(--erpdows-tint);
+	font: inherit;
+	cursor: pointer;
+}
+.erpdows-language-switch:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+// Position the built-in password toggle with logical properties in RTL.
+[dir="rtl"] .page-card-body .password-field .toggle-password {
+	right: auto;
+	left: 9px;
+}
+[dir="rtl"] .page-card-body .password-field input {
+	padding-right: 8px;
+	padding-left: 38px;
+}
+
+.erpdows-language-short {
+	display: none;
+}
+.body-sidebar-container:not(.expanded) .erpdows-language-label {
+	display: none;
+}
+.body-sidebar-container:not(.expanded) .erpdows-language-short {
+	display: inline;
+}
