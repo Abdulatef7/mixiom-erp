@@ -14,10 +14,10 @@ x-backend: &backend
 
 services:
   db:
-    image: mariadb:10.6
+    image: mariadb:11.8
     environment:
       MARIADB_ROOT_PASSWORD: ${QA_DB_PASSWORD:?Set disposable QA database password}
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--skip-character-set-client-handshake", "--innodb-snapshot-isolation=OFF"]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

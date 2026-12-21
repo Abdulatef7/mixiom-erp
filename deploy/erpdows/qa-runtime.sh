@@ -21,6 +21,10 @@ trap '"${dc[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true' EXIT
 "${dc[@]}" up -d db redis-cache redis-queue
 "${dc[@]}" up -d configurator
 "${dc[@]}" wait configurator
+# Prove the same MariaDB client used by Bench can negotiate verified TLS.
+MYSQL_PWD="$QA_DB_PASSWORD" "${dc[@]}" run --rm --no-deps -e MYSQL_PWD --entrypoint mariadb backend \
+  --host db --port 3306 --user root --ssl --ssl-verify-server-cert --batch --skip-column-names \
+  --execute "SHOW SESSION STATUS LIKE 'Ssl_cipher'" | awk -F '\t' '$1=="Ssl_cipher" && length($2)>0 {print "PASS: verified database TLS (" $2 ")"; found=1} END {exit !found}'
 "${dc[@]}" run --rm backend bench new-site erpdows.test --db-root-username root \
   --db-root-password "$QA_DB_PASSWORD" --admin-password "$admin_password" --install-app erpnext
 for i in 1 2; do

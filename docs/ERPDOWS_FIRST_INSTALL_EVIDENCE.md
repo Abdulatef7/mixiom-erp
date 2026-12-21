@@ -21,3 +21,11 @@ branding and language field definitions. Compatibility remains unproven at runti
 
 The candidate is not a production-ready release. Do not count a missing, skipped,
 queued or failed Actions run as a pass; attach actual run evidence separately.
+
+## GitHub Actions attempt 1 (candidate 50562c281fcfdff21142bef13dd272cf2e552539)
+
+- [Run 50906786488](https://github.com/Abdulatef7/mixiom-erp/actions/runs/50906786488): isolated checks **PASS** (4/4 Python, 7/7 JavaScript).
+- Docker build **PASS**; local image ID `sha256:ff70048693dea3dc29a6dc79b8d4d3cb77237d03eed2a73121b24d8b0da04f12`. No registry push.
+- MariaDB and Redis started; the fresh site installation **FAILED** during database bootstrap: `ERROR 2026 (HY000): TLS/SSL error: SSL is required, but the server does not support it`.
+- Corrective candidate: use MariaDB 11.8 and matching database options from the pinned upstream Frappe Docker override. MariaDB 11.4+ enables zero-configuration TLS. Require a nonempty cipher for a verified TLS session using the same client before installation. TLS is not disabled. The corrected candidate needs a new successful run.
+- Remaining migrations, UI and functional runtime checks were not reached; do not treat the first image build as production approval.
