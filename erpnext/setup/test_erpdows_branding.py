@@ -46,3 +46,30 @@ class TestErpdowsBranding(unittest.TestCase):
 		with patch.object(branding, "frappe", mock):
 			self.assertFalse(branding._replace_default("Website Settings", "app_name", branding.BRAND, branding.LEGACY_NAMES))
 			mock.db.set_single_value.assert_not_called()
+
+
+	def test_missing_language_fails_before_any_writes(self):
+		mock = MagicMock()
+		mock.get_all.return_value = [SimpleNamespace(name="en", enabled=1)]
+		mock.throw.side_effect = RuntimeError("missing language")
+		with patch.object(branding, "frappe", mock):
+			with self.assertRaisesRegex(RuntimeError, "missing language"):
+				branding.apply_brand_defaults()
+		mock.db.set_single_value.assert_not_called()
+		mock.db.set_value.assert_not_called()
+		mock.clear_cache.assert_not_called()
+
+	def test_unsupported_default_language_falls_back_to_english(self):
+		mock = MagicMock()
+		mock.utils.cint.side_effect = lambda value: int(value or 0)
+		mock.get_all.return_value = [
+			SimpleNamespace(name="ar", enabled=1),
+			SimpleNamespace(name="en", enabled=1),
+		]
+		mock.db.get_single_value.side_effect = lambda dt, field: (
+			"fr" if (dt, field) == ("System Settings", "language") else None
+		)
+		with patch.object(branding, "frappe", mock):
+			branding.apply_brand_defaults()
+		mock.db.set_single_value.assert_any_call("System Settings", "language", "en")
+		mock.db.set_value.assert_not_called()

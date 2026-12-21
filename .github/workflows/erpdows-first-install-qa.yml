@@ -1,0 +1,37 @@
+name: ERPDOWS first-install QA (no deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'qa/erpdows-*'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: python scripts/erpdows/verify_static.py
+      - run: python scripts/erpdows/run_isolated.py
+      - run: node --test tests/erpdows/language.test.mjs
+  image-and-first-install:
+    needs: isolated
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build image without registry push
+        run: bash deploy/erpdows/build-image.sh
+      - name: Verify clean database installation and HTTP smoke locally on runner
+        run: bash deploy/erpdows/qa-runtime.sh

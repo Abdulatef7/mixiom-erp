@@ -1,6 +1,7 @@
 // The Desk shortcut uses exactly the same authenticated User API as My Settings.
 // Website/login uses Frappe's own enabled-language picker and preferred_language cookie.
 const supported = ["ar", "en"];
+let saving = false;
 
 export function nextLanguage(language) {
 	return String(language || "en").toLowerCase().split(/[-_]/)[0] === "ar" ? "en" : "ar";
@@ -12,11 +13,13 @@ function addSwitch() {
 	if (!sidebar || !f?.boot || !f.session?.user || f.session.user === "Guest") return;
 	if (sidebar.querySelector(".erpdows-language-switch")) return;
 
+	const actor = f.session.user;
 	const current = f.boot.lang || document.documentElement.lang || "en";
 	const target = nextLanguage(current);
 	const button = document.createElement("button");
 	button.className = "erpdows-language-switch";
 	button.type = "button";
+	button.disabled = saving;
 	button.lang = target;
 	const fullLabel = document.createElement("span");
 	fullLabel.className = "erpdows-language-label";
@@ -30,14 +33,19 @@ function addSwitch() {
 	button.setAttribute("title", button.getAttribute("aria-label"));
 
 	async function switchLanguage() {
-		if (button.disabled || !supported.includes(target)) return;
+		if (saving || button.disabled || f.session.user !== actor || !supported.includes(target)) return;
+		saving = true;
 		button.disabled = true;
 		try {
 			// Never accept a username or another field from the UI.
-			await f.db.set_value("User", f.session.user, "language", target);
+			await f.db.set_value("User", actor, "language", target);
 			window.location.reload();
 		} catch (err) {
+			saving = false;
 			button.disabled = false;
+			// A context change may have mounted a new shortcut during the request.
+			const activeButton = document.querySelector(".erpdows-language-switch");
+			if (activeButton) activeButton.disabled = false;
 			f.msgprint(
 				target === "ar"
 					? "Unable to save language. Please try again."
@@ -47,6 +55,7 @@ function addSwitch() {
 	}
 
 	button.addEventListener("click", () => {
+		if (saving || button.disabled || f.session.user !== actor) return;
 		if (window.cur_frm?.is_dirty?.()) {
 			f.confirm(
 				target === "ar"

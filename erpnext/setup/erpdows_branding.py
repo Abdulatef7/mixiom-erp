@@ -34,6 +34,11 @@ def apply_brand_defaults():
 	No business records, roles, credentials or User.language values are changed.
 	Only presentation settings and the enabled language catalog are managed.
 	"""
+	# Validate prerequisites before changing any settings, including on a fresh site.
+	languages = frappe.get_all("Language", fields=["name", "enabled"])
+	if not set(ALLOWED_LANGUAGES).issubset({row.name for row in languages}):
+		frappe.throw("ERPDOWS requires the standard Arabic and English Language records.")
+
 	changed = False
 	for doctype, field, value, legacy in (
 		("System Settings", "app_name", BRAND, LEGACY_NAMES),
@@ -51,9 +56,6 @@ def apply_brand_defaults():
 		frappe.db.set_single_value("Website Settings", "show_language_picker", 1)
 		changed = True
 
-	languages = frappe.get_all("Language", fields=["name", "enabled"])
-	if not set(ALLOWED_LANGUAGES).issubset({row.name for row in languages}):
-		frappe.throw("ERPDOWS requires the standard Arabic and English Language records.")
 
 	# Frappe's guest picker and Language Link searches honor the enabled field.
 	# Keep every record (and any legacy user preference); only the choices change.

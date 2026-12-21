@@ -31,3 +31,13 @@
 
 - DOM-stub checks passed: one shortcut per sidebar, dirty-form confirmation, current-user-only language save, recoverable API error, reattachment after sidebar rebuild, Guest exclusion and reload on success. White-on-primary contrast 6.24:1; white-on-hover 8.53:1; white-on-navy 12.93:1.
 - Chromium fixture could not start: executable absent in runner. No browser or integration test is claimed.
+
+## First-install hardening and build preparation (2026-12-22)
+
+See [first-install runbook](../deploy/erpdows/README.md). The branding migration now
+validates language records before any writes. The Desk shortcut guards against
+duplicate asynchronous saves across app context rebuilds and stale users after
+confirmation. Reproducible isolated Python and JavaScript tests are maintained
+in the repository. A dedicated QA-only workflow builds a local image and uses
+a disposable DB/site for real migration and smoke checks; its run status must
+be verified independently. No server deployment or permission change is authorized.
