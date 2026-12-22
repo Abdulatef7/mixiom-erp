@@ -42,6 +42,9 @@ def after_install():
 	set_default_print_formats()
 	create_letter_head()
 	toggle_hidden_fields()
+	from erpnext.setup.erpdows_branding import apply_brand_defaults
+
+	apply_brand_defaults()
 	# nosemgrep: frappe-semgrep-rules.rules.frappe-manual-commit -- after_install
 	frappe.db.commit()
 
