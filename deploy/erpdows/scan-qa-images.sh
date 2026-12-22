@@ -17,7 +17,9 @@ for service in backend db redis; do
   image_id="$(docker image inspect --format '{{.Id}}' "${images[$service]}")"
   printf 'ERPDOWS_QA_IMAGE %s %s\n' "$service" "$image_id"
   docker image save -o "$dir/$service.tar" "$image_id"
-  docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+  # Use the QA runner UID so Trivy can read the private archive and write its cache.
+  docker run --rm --user "$(id -u):$(id -g)" --env HOME=/tmp \
+    --cap-drop ALL --security-opt no-new-privileges \
     -v "$dir:/scan" "$scanner_id" --cache-dir /scan/cache image \
     --input "/scan/$service.tar" --scanners vuln --severity HIGH,CRITICAL \
     --exit-code 0 --format json --output "/scan/$service.json" --timeout 15m
