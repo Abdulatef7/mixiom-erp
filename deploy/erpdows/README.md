@@ -7,7 +7,7 @@ asset-publishing workflows are not modified.
 ## Runtime and source selection
 
 - ERPNext: use the exact committed Git revision being tested, including the ERPDOWS branding.
-- Frappe: commit 3056127bb0b4a9a75b9861ea6a7e43fb6d13f406 (17.0.0-dev, 23 June 2026, shortly before the ERPNext base commit).
+- Frappe: commit 542921be63348668b2fcd67aa985f08ae66f0d82 (17.0.0-dev, upstream realtime routing fix #40312). The earlier June candidate passed fresh database installation but did not implement the internal realtime resolver required by the pinned Docker tooling.
 - Frappe Docker: commit fb59606e4559f37d12cea0e140e149550b2f7d5e.
 - Python 3.14, Node 24, MariaDB 11.8 (matches the pinned Frappe Docker MariaDB override), Redis 7.2.
 - The Frappe revision is a compatibility candidate, not a certified stable release. Third-party images, packages and OS dependencies still need immutable digests/lock review and vulnerability scanning before distribution.
@@ -33,7 +33,7 @@ business data are changed by the ERPDOWS-specific code.
 3. Run `bash deploy/erpdows/qa-runtime.sh` on the same local machine. It uses a
    uniquely named Compose project, randomly generated disposable passwords,
    no public binding, verified TLS from the image's MariaDB client, a clean database, fresh site, two migrations, real
-   settings assertions and HTTP health/login/asset tests. Only this project's
+   settings assertions, HTTP health/login/asset tests, authenticated session, Socket.IO transport, and service-state checks. Failed QA preserves diagnostic application logs before cleanup. Only this project's
    temporary volumes are removed. Never point it at a real site or remote Docker context.
 
 The QA workflow runs on `qa/erpdows-*` pushes or manual dispatch. It contains no
