@@ -1,0 +1,8 @@
+{
+  "frappe_repository": "https://github.com/frappe/frappe.git",
+  "frappe_revision": "ecba56a120e6b251d74146d4f7727887222973db",
+  "frappe_docker_repository": "https://github.com/frappe/frappe_docker.git",
+  "frappe_docker_revision": "fb59606e4559f37d12cea0e140e149550b2f7d5e",
+  "python_version": "3.14",
+  "node_version": "24"
+}
