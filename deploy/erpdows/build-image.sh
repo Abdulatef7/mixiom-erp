@@ -23,14 +23,16 @@ frappe_url="${settings[0]}"; frappe_sha="${settings[1]}"
 docker_url="${settings[2]}"; docker_sha="${settings[3]}"
 [[ "$frappe_sha" =~ ^[0-9a-f]{40}$ && "$docker_sha" =~ ^[0-9a-f]{40}$ ]]
 tmp="$(mktemp -d)"; trap 'rm -rf -- "$tmp"' EXIT
-checkout() {
+checkout() (
+  # Git honors the caller umask; use normal source modes inside the private mktemp directory.
+  umask 022
   local url="$1" sha="$2" dest="$3"
   git init -q "$dest"
   git -C "$dest" remote add origin "$url"
   git -C "$dest" fetch --depth=1 origin "$sha"
   git -C "$dest" checkout -q -B develop FETCH_HEAD
   test "$(git -C "$dest" rev-parse HEAD)" = "$sha"
-}
+)
 checkout "$docker_url" "$docker_sha" "$tmp/docker"
 mkdir -p "$tmp/docker/sources"
 checkout "$frappe_url" "$frappe_sha" "$tmp/docker/sources/frappe"
@@ -56,4 +58,12 @@ docker build --builder default --file "$tmp/docker/ERPDOWS.Containerfile" --buil
   --secret "id=apps_json,src=$tmp/apps.json" \
   --label "org.opencontainers.image.revision=$revision" --label "org.erpdows.frappe.revision=$frappe_sha" \
   --tag "erpdows-local:$revision" "$tmp/docker"
+# Catch inaccessible application runtime files even when a privileged builder uses umask 077.
+docker run --rm --network none --entrypoint sh "erpdows-local:$revision" -ec '
+  test -r /usr/local/lib/check-backend.js
+  test -r /templates/nginx/frappe.conf.template
+  test -r /etc/nginx/snippets/security_headers.conf
+  test -x /usr/local/bin/nginx-entrypoint.sh
+  echo PASS-runtime-file-modes
+'
 docker image inspect --format='{{.Id}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "erpdows-local:$revision"
