@@ -41,6 +41,36 @@ for service in ("backend", "db", "redis"):
             if v.get("Severity") in {"HIGH", "CRITICAL"}]
     counts = Counter(v["Severity"] for v in high)
     total += len(high)
+    # Record coarse image component counts, not advisory IDs or raw paths in public CI.
+    components = Counter()
+    for target in results:
+        kind = target.get("Class")
+        target_path = target.get("Target", "")
+        for finding in target.get("Vulnerabilities") or []:
+            severity = finding.get("Severity")
+            if severity not in {"HIGH", "CRITICAL"}:
+                continue
+            path = "/" + str(finding.get("PkgPath") or target_path).lstrip("/")
+            if kind == "os-pkgs":
+                component = "base-os"
+            elif "/apps/frappe/" in path:
+                component = "frappe-app-tree"
+            elif "/apps/erpnext/" in path:
+                component = "erpnext-app-tree"
+            elif "/frappe-bench/env/" in path:
+                component = "bench-python-env"
+            elif kind == "lang-pkgs" and target.get("Type") == "gobinary":
+                # Only fixed, known executable labels can appear in public CI.
+                binary = Path(path).name
+                component = binary if binary in {"gosu", "redis-server", "mariadbd", "docker", "docker-compose", "node"} else "bundled-go-other"
+            elif path.startswith(("/usr/", "/opt/")):
+                component = "system-runtime"
+            else:
+                component = "unclassified"
+            components[component, severity] += 1
+    assert sum(components.values()) == len(high), f"Unclassified scanner entries for {service}"
+    for (component, severity), count in sorted(components.items()):
+        print(f"ERPDOWS_QA_COMPONENT {service} {component} {severity}={count}")
     print(f"ERPDOWS_QA_SCAN {service}: critical={counts['CRITICAL']} high={counts['HIGH']}")
     for package, version, fixed in sorted({(v.get("PkgName",""), v.get("InstalledVersion",""), v.get("FixedVersion","")) for v in high if v["Severity"]=="CRITICAL"}):
         print(f"ERPDOWS_QA_PATCH {service}: {package} installed={version} fixed={fixed or 'not listed'}")
