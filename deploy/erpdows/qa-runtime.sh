@@ -46,19 +46,40 @@ for i in 1 2; do
 done
 
 # Round-trip one synthetic record into a distinct, disposable site. Do not
-# restore onto the source even on the runner. This is a DB-only acceptance check.
+# restore onto the source even on the runner. Include public and private synthetic files.
 backup_file="/home/frappe/frappe-bench/sites/erpdows.test/private/backups/erpdowsqa-restore.sql.gz"
 "${dc[@]}" run --rm backend bench --site erpdows.test execute erpnext.setup.erpdows_qa.write_disposable_restore_marker
-"${dc[@]}" run --rm backend bench --site erpdows.test backup --backup-path-db "$backup_file"
+public_archive="${backup_file%.sql.gz}-public.tar"
+private_archive="${backup_file%.sql.gz}-private.tar"
+"${dc[@]}" run --rm --entrypoint /bin/sh backend -ec '
+  cd /home/frappe/frappe-bench/sites/erpdows.test
+  mkdir -p public/files private/files
+  printf "%s\n" "erpdows-synthetic-public" > public/files/erpdowsqa-public.txt
+  printf "%s\n" "erpdows-synthetic-private" > private/files/erpdowsqa-private.txt
+'
+"${dc[@]}" run --rm backend bench --site erpdows.test backup --with-files \
+  --backup-path-db "$backup_file" --backup-path-files "$public_archive" \
+  --backup-path-private-files "$private_archive"
 "${dc[@]}" run --rm backend bench new-site erpdows-restore.test --db-root-username root \
   --db-root-password "$QA_DB_PASSWORD" --admin-password "$admin_password" --install-app erpnext
 "${dc[@]}" run --rm backend bench --site erpdows-restore.test execute erpnext.setup.erpdows_qa.assert_disposable_restore_marker --args '[0]'
+"${dc[@]}" run --rm --entrypoint /bin/sh backend -ec '
+  cd /home/frappe/frappe-bench/sites/erpdows-restore.test
+  test ! -e public/files/erpdowsqa-public.txt
+  test ! -e private/files/erpdowsqa-private.txt
+'
 "${dc[@]}" run --rm backend bench --site erpdows-restore.test restore "$backup_file" \
-  --db-root-username root --db-root-password "$QA_DB_PASSWORD" --non-interactive
+  --db-root-username root --db-root-password "$QA_DB_PASSWORD" --non-interactive \
+  --with-public-files "$public_archive" --with-private-files "$private_archive"
 "${dc[@]}" run --rm backend bench --site erpdows-restore.test migrate
 "${dc[@]}" run --rm backend bench --site erpdows-restore.test execute erpnext.setup.erpdows_qa.assert_disposable_restore_marker
 "${dc[@]}" run --rm backend bench --site erpdows-restore.test execute erpnext.setup.erpdows_qa.assert_first_install
-echo "PASS: synthetic database backup and restore to a separate disposable site"
+"${dc[@]}" run --rm --entrypoint /bin/sh backend -ec '
+  cd /home/frappe/frappe-bench/sites/erpdows-restore.test
+  printf "%s\n" "erpdows-synthetic-public" | cmp - public/files/erpdowsqa-public.txt
+  printf "%s\n" "erpdows-synthetic-private" | cmp - private/files/erpdowsqa-private.txt
+'
+echo "PASS: synthetic database and public/private file restore to a separate disposable site"
 
 # Check the actual version-specific internal realtime resolver before startup.
 "${dc[@]}" run --rm --no-deps -e BACKEND=backend:8000 backend node /usr/local/lib/check-backend.js --realtime
