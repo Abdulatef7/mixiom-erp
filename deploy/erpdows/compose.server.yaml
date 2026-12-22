@@ -1,0 +1,114 @@
+# Persistent first installation on ABAD-CLOUD-01; loopback HTTP only.
+x-app: &app
+  image: ${ERPDOWS_IMAGE:?Set the locally built image tag}
+  pull_policy: never
+  volumes:
+    - sites:/home/frappe/frappe-bench/sites
+  restart: unless-stopped
+
+x-backend: &backend
+  <<: *app
+  depends_on:
+    configurator:
+      condition: service_completed_successfully
+
+services:
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    mem_limit: 3g
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ERPDOWS_DB_PASSWORD:?Set private database password}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--skip-character-set-client-handshake", "--innodb-snapshot-isolation=OFF"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    volumes:
+      - db-data:/var/lib/mysql
+  redis-cache:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    mem_limit: 384m
+  redis-queue:
+    image: redis:7.2-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-queue-data:/data
+  configurator:
+    <<: *app
+    restart: "no"
+    entrypoint: ["bash", "-ec"]
+    command:
+      - |
+        ls -1 apps > sites/apps.txt
+        bench set-config -g db_host db
+        bench set-config -gp db_port 3306
+        bench set-config -g redis_cache redis://redis-cache:6379
+        bench set-config -g redis_queue redis://redis-queue:6379
+        bench set-config -g redis_socketio redis://redis-queue:6379
+        bench set-config -gp socketio_port 9000
+        bench set-config -g chromium_path /usr/lib/chromium/chromium-headless-shell
+        bench set-config -g webserver_host backend
+        bench set-config -gp webserver_port 8000
+    depends_on:
+      db:
+        condition: service_healthy
+      redis-cache:
+        condition: service_started
+      redis-queue:
+        condition: service_started
+  backend:
+    <<: *backend
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "-H", "Host: erpdows.internal", "http://127.0.0.1:8000/api/method/ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+  websocket:
+    <<: *backend
+    mem_limit: 768m
+    command: ["node", "/home/frappe/frappe-bench/apps/frappe/socketio.js"]
+    environment:
+      BACKEND: backend:8000
+  queue-short:
+    <<: *backend
+    mem_limit: 1536m
+    command: ["bench", "worker", "--queue", "short,default"]
+  queue-long:
+    <<: *backend
+    mem_limit: 1536m
+    command: ["bench", "worker", "--queue", "long,default,short"]
+  scheduler:
+    <<: *backend
+    mem_limit: 768m
+    command: ["bench", "schedule"]
+  frontend:
+    <<: *app
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "-H", "Host: erpdows.internal", "http://127.0.0.1:8080/api/method/ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 30s
+    command: ["nginx-entrypoint.sh"]
+    environment:
+      BACKEND: backend:8000
+      SOCKETIO: websocket:9000
+      FRAPPE_SITE_NAME_HEADER: erpdows.internal
+      NGINX_LISTEN_PORT: 8080
+    ports:
+      - "127.0.0.1:18081:8080"
+    depends_on:
+      - backend
+      - websocket
+volumes:
+  sites:
+  db-data:
+  redis-queue-data:
