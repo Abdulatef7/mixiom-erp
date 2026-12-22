@@ -1,0 +1,40 @@
+name: ERPDOWS v16 disposable QA
+on:
+  push:
+    branches: ['qa/erpdows-v16-candidate-20261222']
+permissions:
+  contents: read
+concurrency:
+  group: erpdows-v16-disposable-qa
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - run: python scripts/erpdows/verify_static.py
+      - run: python scripts/erpdows/run_isolated.py
+      - run: node --test tests/erpdows/language.test.mjs
+  synthetic-install-and-restore:
+    needs: isolated
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      ERPDOWS_DISPOSABLE_QA: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build an unpushed local image
+        run: bash deploy/erpdows/build-image.sh
+      - name: Test synthetic installation and restore; loopback only
+        run: bash deploy/erpdows/qa-runtime.sh
