@@ -44,6 +44,22 @@ for i in 1 2; do
   "${dc[@]}" run --rm backend bench --site erpdows.test migrate
   "${dc[@]}" run --rm backend bench --site erpdows.test execute erpnext.setup.erpdows_qa.assert_first_install
 done
+
+# Round-trip one synthetic record into a distinct, disposable site. Do not
+# restore onto the source even on the runner. This is a DB-only acceptance check.
+backup_file="/home/frappe/frappe-bench/sites/erpdows.test/private/backups/erpdowsqa-restore.sql.gz"
+"${dc[@]}" run --rm backend bench --site erpdows.test execute erpnext.setup.erpdows_qa.write_disposable_restore_marker
+"${dc[@]}" run --rm backend bench --site erpdows.test backup --backup-path-db "$backup_file"
+"${dc[@]}" run --rm backend bench new-site erpdows-restore.test --db-root-username root \
+  --db-root-password "$QA_DB_PASSWORD" --admin-password "$admin_password" --install-app erpnext
+"${dc[@]}" run --rm backend bench --site erpdows-restore.test execute erpnext.setup.erpdows_qa.assert_disposable_restore_marker --args '[0]'
+"${dc[@]}" run --rm backend bench --site erpdows-restore.test restore "$backup_file" \
+  --db-root-username root --db-root-password "$QA_DB_PASSWORD" --non-interactive
+"${dc[@]}" run --rm backend bench --site erpdows-restore.test migrate
+"${dc[@]}" run --rm backend bench --site erpdows-restore.test execute erpnext.setup.erpdows_qa.assert_disposable_restore_marker
+"${dc[@]}" run --rm backend bench --site erpdows-restore.test execute erpnext.setup.erpdows_qa.assert_first_install
+echo "PASS: synthetic database backup and restore to a separate disposable site"
+
 # Check the actual version-specific internal realtime resolver before startup.
 "${dc[@]}" run --rm --no-deps -e BACKEND=backend:8000 backend node /usr/local/lib/check-backend.js --realtime
 echo "PASS: internal realtime backend resolver"
