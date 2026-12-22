@@ -39,5 +39,6 @@ import "./financial_statements.js";
 import "./sales_trends_filters.js";
 import "./purchase_trends_filters.js";
 import "./subcontracting_inward_report_filters.js";
+import "./erpdows-language";
 
 // import { sum } from 'frappe/public/utils/util.js'
