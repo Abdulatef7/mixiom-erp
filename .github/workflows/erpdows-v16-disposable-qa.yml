@@ -38,3 +38,5 @@ jobs:
         run: bash deploy/erpdows/build-image.sh
       - name: Test synthetic installation and restore; loopback only
         run: bash deploy/erpdows/qa-runtime.sh
+      - name: Scan the exact local QA images without publishing
+        run: bash deploy/erpdows/scan-qa-images.sh
