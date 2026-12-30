@@ -1,11 +1,11 @@
 name: ERPDOWS v16 disposable QA
 on:
   push:
-    branches: ['qa/erpdows-v16-candidate-20261222']
+    branches: ['qa/erpdows-v16-hardening-20261230']
 permissions:
   contents: read
 concurrency:
-  group: erpdows-v16-disposable-qa
+  group: erpdows-v16-hardening-qa
   cancel-in-progress: true
 jobs:
   isolated:
@@ -39,4 +39,5 @@ jobs:
       - name: Test synthetic installation and restore; loopback only
         run: bash deploy/erpdows/qa-runtime.sh
       - name: Scan the exact local QA images without publishing
+        if: ${{ !cancelled() }}
         run: bash deploy/erpdows/scan-qa-images.sh

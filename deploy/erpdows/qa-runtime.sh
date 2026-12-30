@@ -101,6 +101,9 @@ curl --fail --silent --show-error -b "$cookie_jar" -H 'Host: erpdows.test' \
   http://127.0.0.1:18080/api/method/frappe.auth.get_logged_user | python3 -c 'import json,sys; assert json.load(sys.stdin)["message"]=="Administrator"; print("PASS: administrator authentication and session")'
 curl --fail --silent --show-error -H 'Host: erpdows.test' -H 'Origin: http://erpdows.test' \
   'http://127.0.0.1:18080/socket.io/?EIO=4&transport=polling' | python3 -c 'import json,sys; s=sys.stdin.read(); assert s.startswith("0") and json.loads(s[1:])["sid"]; print("PASS: Socket.IO transport")'
+for check in check_roles_and_records check_workers; do
+  "${dc[@]}" exec -T backend bench --site erpdows.test execute "erpnext.setup.erpdows_qa.$check"
+done
 running="$("${dc[@]}" ps --status running --services)"
 for service in db redis-cache redis-queue backend websocket queue-short queue-long scheduler frontend; do
   grep -Fxq "$service" <<< "$running" || { echo "Service not running: $service" >&2; exit 1; }

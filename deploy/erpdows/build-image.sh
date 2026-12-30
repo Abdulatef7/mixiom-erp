@@ -36,6 +36,8 @@ checkout "$docker_url" "$docker_sha" "$tmp/docker"
 mkdir -p "$tmp/docker/sources"
 checkout "$frappe_url" "$frappe_sha" "$tmp/docker/sources/frappe"
 checkout "$root" "$revision" "$tmp/docker/sources/erpnext"
+# Private host umasks must not make builder source unreadable to user frappe.
+chmod -R u+rwX,go+rX "$tmp/docker/sources"
 # Bench uses local Git paths named 'frappe' and 'erpnext'; clone exactly the checked-out refs.
 # Keep public remote metadata only: no local path, token, or password in origin.
 git -C "$tmp/docker/sources/erpnext" remote set-url origin https://github.com/Abdulatef7/mixiom-erp.git
@@ -50,9 +52,16 @@ marker="RUN --mount=type=secret,id=apps_json"
 if text.count(marker)!=1:
     raise SystemExit("Pinned Containerfile layout changed; refusing build")
 text=text.replace(marker,"COPY --chown=frappe:0 sources/ /opt/erpdows-source/\n"+marker,1)
+# Apply distro updates to runtime and builder without retaining package indexes.
+base="FROM base AS builder"
+if text.count(base) != 1:
+    raise SystemExit("Missing expected builder boundary")
+text=text.replace(base, """RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
+
+FROM base AS builder""", 1)
 (root/"ERPDOWS.Containerfile").write_text(text)
 PY
-docker build --builder default --file "$tmp/docker/ERPDOWS.Containerfile" --build-arg "FRAPPE_PATH=/opt/erpdows-source/frappe" \
+docker build --pull --builder default --file "$tmp/docker/ERPDOWS.Containerfile" --build-arg "FRAPPE_PATH=/opt/erpdows-source/frappe" \
   --build-arg FRAPPE_BRANCH=version-16 --build-arg "PYTHON_VERSION=${settings[4]}" --build-arg "NODE_VERSION=${settings[5]}" \
   --secret "id=apps_json,src=$tmp/apps.json" \
   --label "org.opencontainers.image.revision=$revision" --label "org.erpdows.frappe.revision=$frappe_sha" \
