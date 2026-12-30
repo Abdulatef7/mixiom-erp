@@ -59,6 +59,12 @@ if text.count(base) != 1:
 text=text.replace(base, """RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 
 FROM base AS builder""", 1)
+runtime="FROM base AS backend"
+if text.count(runtime) != 1:
+    raise SystemExit("Unexpected runtime stage")
+text=text.replace(runtime, """RUN ERPDOWS_BUILDER_ONLY=1 bash /opt/erpdows-source/erpnext/deploy/erpdows/runtime-deps.sh
+
+FROM base AS backend""", 1)
 (root/"ERPDOWS.Containerfile").write_text(text)
 PY
 docker build --pull --builder default --file "$tmp/docker/ERPDOWS.Containerfile" --build-arg "FRAPPE_PATH=/opt/erpdows-source/frappe" \
