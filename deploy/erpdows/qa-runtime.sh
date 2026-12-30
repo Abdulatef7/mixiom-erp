@@ -38,7 +38,22 @@ trap cleanup EXIT
 MYSQL_PWD="$QA_DB_PASSWORD" "${dc[@]}" run --rm --no-deps -e MYSQL_PWD --entrypoint mariadb backend \
   --host db --port 3306 --user root --ssl --ssl-verify-server-cert --batch --skip-column-names \
   --execute "SHOW SESSION STATUS LIKE 'Ssl_cipher'" | awk -F '\t' '$1=="Ssl_cipher" && length($2)>0 {print "PASS: verified database TLS (" $2 ")"; found=1} END {exit !found}'
+# Bench normally limits the site DB user to the ephemeral install container IP.
+# Workers have separate addresses. Scope the synthetic site to this project's
+# private bridge only. Never grant a wildcard or modify an existing DB user.
+network="${project}_default"
+scope="$(docker network inspect --format '{{json .}}' "$network" | python3 -c '
+import ipaddress, json, sys
+network = json.load(sys.stdin)
+if network["Driver"] != "bridge" or network["Labels"].get("com.docker.compose.project") != sys.argv[1]:
+    raise SystemExit("Unexpected QA network")
+subnet, = [ipaddress.ip_network(c["Subnet"]) for c in network["IPAM"]["Config"] if ":" not in c["Subnet"]]
+if not subnet.is_private or subnet.prefixlen < 16 or subnet.is_loopback:
+    raise SystemExit("Expected a dedicated, private QA subnet")
+print(subnet.with_netmask)
+' "$project")"
 "${dc[@]}" run --rm backend bench new-site erpdows.test --db-root-username root \
+  --mariadb-user-host-login-scope "$scope" \
   --db-root-password "$QA_DB_PASSWORD" --admin-password "$admin_password" --install-app erpnext
 for i in 1 2; do
   "${dc[@]}" run --rm backend bench --site erpdows.test migrate
